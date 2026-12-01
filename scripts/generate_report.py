@@ -76,6 +76,7 @@ def summarize(artifacts: Path) -> dict[str, Any]:
         "mdn_rnn": {"epochs_recorded": len(mdn_rows or []), "best_validation": mdn_best},
         "rollout": {"episode_horizon_count": len(rollout_rows or []), "by_horizon": rollout},
         "benchmark": read_json(artifacts / "benchmark.json"),
+        "run_manifest": read_json(artifacts / "run-manifest.json"),
     }
 
 
@@ -146,6 +147,7 @@ def markdown_report(summary: dict[str, Any], charts: list[str]) -> str:
     vae = summary["vae"]
     mdn = summary["mdn_rnn"]
     benchmark = summary["benchmark"]
+    manifest = summary.get("run_manifest")
     lines = [
         "# World Model Experiment Report",
         "",
@@ -213,6 +215,17 @@ def markdown_report(summary: dict[str, Any], charts: list[str]) -> str:
         ])
     else:
         lines.append("No inference benchmark found (`benchmark.json`).")
+    lines.extend(["", "## Run provenance"])
+    if manifest:
+        environment = manifest.get("environment") or {}
+        lines.extend([
+            f"- Source revision: `{manifest.get('source_revision') or 'not recorded'}`",
+            f"- Generated at (UTC): `{manifest.get('created_at_utc', 'not recorded')}`",
+            f"- Python: `{environment.get('python', '—')}`; PyTorch: `{environment.get('torch', '—')}`",
+            f"- Hashed model and seed files: {len(manifest.get('files') or [])}",
+        ])
+    else:
+        lines.append("No run manifest found (`run-manifest.json`).")
     lines.extend(["", "## Source artifacts", "", "- `data-audit.json`", "- `vae/history.csv`", "- `mdn_rnn/history.csv`", "- `rollout/summary.csv`", "- `benchmark.json`", ""])
     return "\n".join(lines)
 

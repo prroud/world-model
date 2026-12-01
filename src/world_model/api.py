@@ -88,11 +88,18 @@ def create_app(engine_factory: EngineFactory = WorldEngine) -> FastAPI:
             benchmark = json.loads(benchmark_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             benchmark = None
+        try:
+            run_manifest = json.loads(
+                (PROJECT_ROOT / "artifacts/run-manifest.json").read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError):
+            run_manifest = None
         return {
             "vae_history": read_metric_rows(PROJECT_ROOT / "artifacts/vae/history.csv"),
             "mdn_history": read_metric_rows(PROJECT_ROOT / "artifacts/mdn_rnn/history.csv"),
             "rollout_summary": read_metric_rows(PROJECT_ROOT / "artifacts/rollout/summary.csv"),
             "benchmark": benchmark,
+            "run_manifest": run_manifest,
         }
 
     @app.websocket("/ws/dream")

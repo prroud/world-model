@@ -113,6 +113,19 @@ def main() -> None:
         str(args.rnn_epochs),
         *device,
     )
+    run_stage(
+        "Writing run manifest",
+        python,
+        "scripts/write_run_manifest.py",
+        "--episodes",
+        str(args.episodes),
+        "--vae-epochs",
+        str(args.vae_epochs),
+        "--rnn-epochs",
+        str(args.rnn_epochs),
+        "--device",
+        args.device,
+    )
 
     print(
         f"\nDemo assets are ready. Open http://{args.host}:{args.port}/ "

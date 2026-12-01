@@ -2,20 +2,35 @@
 
 An interactive world model demonstrator based on Gymnasium's `CarRacing-v3`. A variational autoencoder (VAE) compresses 64×64 RGB observations into 32-dimensional latent vectors. An MDN-RNN predicts future latent states from the previous state and continuous steering, gas, and brake inputs. The browser demo decodes those predictions into frames.
 
+![World model data and inference flow](docs/world-model-flow.svg)
+
 This is an experimental learned simulation. It can drift from the real environment, especially over long open-loop rollouts. The optional Gymnasium comparison is diagnostic: it applies the same controls to both environments, but does not synchronize their physical states.
 
-## Quick start with trained assets
+## Quick start without training
 
 Use Python 3.10 or newer. From the repository root, install the project and start the web app:
 
 ```powershell
 python -m pip install -e .
+python scripts/demo_assets.py download --url https://github.com/OWNER/REPOSITORY/releases/latest/download/world-model-demo-assets.zip
 uvicorn world_model.api:app --app-dir src --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000/>. This requires the trained VAE and MDN-RNN checkpoints plus encoded latent seed episodes at the default paths below. The `/health` endpoint reports whether those files are present.
+Replace `OWNER/REPOSITORY` with the GitHub repository that publishes the release asset. Alternatively, set `WORLD_MODEL_ASSETS_URL` to the ZIP URL and omit `--url`. The downloader checks the manifest, file sizes, and SHA-256 checksums before writing model checkpoints and seed episodes to the expected local paths. Open <http://127.0.0.1:8000/>; `/health` reports whether all required files are present. No data collection, encoding, or training is needed for inference.
 
 Use the arrow keys or WASD to drive. The page provides temperature control, latent-state inspection and editing, selectable reset seeds, uncertainty telemetry, and an optional side-by-side Gymnasium comparison. `Record session` saves a browser WebM recording and a JSON control log; stochastic sampling means the log is not a pixel-identical replay.
+
+### Publish a demo asset release
+
+Training checkpoints and encoded seed episodes are generated locally and are deliberately excluded from Git. If those outputs already exist, package them for a GitHub Release without retraining:
+
+```powershell
+python scripts/demo_assets.py package --output dist/world-model-demo-assets.zip
+```
+
+Upload `dist/world-model-demo-assets.zip` to a release using the asset name `world-model-demo-assets.zip`. It contains the two model checkpoints, the encoded latent episodes, and a checksum manifest. The release asset is the only project-specific setup needed by the quick-start command. Check and document the model and dataset license before redistribution.
+
+If the three default local paths (`artifacts/vae/vae.pt`, `artifacts/mdn_rnn/mdn_rnn.pt`, and `data/latents/episode_*.npz`) already exist, skip downloading and start Uvicorn directly. `/live` checks that the API process responds; `/health` checks inference asset readiness.
 
 ## Full pipeline
 
@@ -32,6 +47,8 @@ python scripts/run_demo.py --episodes 20 --vae-epochs 20 --rnn-epochs 30
 ```
 
 The first run can take a while, particularly on CPU. The launcher refuses to overwrite its expected dataset and model outputs. Choose a clean workspace or move existing outputs before starting another full build. Use `--device cuda` when a supported CUDA setup is available, `--render` to show collection, or `--host` and `--port` to change the server address.
+
+After training and encoding, the launcher writes `artifacts/run-manifest.json` with run settings, Python/PyTorch versions, source revision when available, and SHA-256 hashes for checkpoints and seed files. This records provenance without changing model weights.
 
 ### Run stages separately
 
@@ -115,3 +132,14 @@ python -m pytest
 ```
 
 GitHub Actions runs the suite on Python 3.10 and 3.12. The tests use synthetic inputs and do not need collected episodes or trained checkpoints.
+
+Inference/API tests build small random-weight models in temporary directories. They exercise reset, generation, input validation, and WebSocket responses without training or released model assets.
+
+## Portfolio notes
+
+- **Method:** encode image observations into a learned latent state and predict its next state from continuous actions with an MDN-RNN.
+- **Evaluation:** held-out open-loop rollout metrics, validation histories, and a separately measured inference benchmark.
+- **Reproducibility:** run settings, environment versions, source revision, and artifact checksums are recorded where available.
+- **Limits:** dynamics are open loop after reset and can diverge from CarRacing. The side-by-side Gymnasium environment starts independently and is not synchronized ground truth.
+
+Pair the release-backed demo with a short browser recording and `artifacts/report/report.md` on a portfolio page. Add a public demo URL after deploying the app with its released inference assets; this repository does not assume a hosted endpoint.
